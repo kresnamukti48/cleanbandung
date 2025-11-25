@@ -2,6 +2,7 @@ const express = require('express');
 const { connectToWhatsApp } = require('./whatsapp');
 const { setupMessageListener } = require('./listeners/incoming');
 const messageRoutes = require('./routes/message');
+const mockRoutes = require('./routes/mock');
 const config = require('./config');
 
 const app = express();
@@ -28,6 +29,7 @@ app.get('/', (req, res) => {
 });
 
 app.use('/', messageRoutes);
+app.use('/', mockRoutes); // Mock endpoints untuk testing
 
 // Health check
 app.get('/health', (req, res) => {
@@ -36,20 +38,27 @@ app.get('/health', (req, res) => {
 
 // Start server
 const PORT = config.PORT;
+const ENABLE_WHATSAPP = process.env.ENABLE_WHATSAPP !== 'false'; // Default true, set to false untuk testing
 
 app.listen(PORT, async () => {
     console.log(`\n🚀 CleanBandung WhatsApp Service`);
     console.log(`📡 Server running on port ${PORT}`);
     console.log(`🔗 Laravel webhook URL: ${config.LARAVEL_URL}\n`);
     
-    // Connect to WhatsApp
-    console.log('🔌 Connecting to WhatsApp...');
-    await connectToWhatsApp();
-    
-    // Setup message listener after a short delay
-    setTimeout(() => {
-        setupMessageListener();
-    }, 2000);
+    if (ENABLE_WHATSAPP) {
+        // Connect to WhatsApp (Real)
+        console.log('🔌 Connecting to WhatsApp...');
+        await connectToWhatsApp();
+        
+        // Setup message listener after a short delay
+        setTimeout(() => {
+            setupMessageListener();
+        }, 2000);
+    } else {
+        console.log('⚠️  WhatsApp connection DISABLED (Mock Mode)');
+        console.log('💡 Menggunakan mock endpoints untuk testing');
+        console.log('   POST /send-message-mock - Simulate sending message\n');
+    }
 });
 
 // Graceful shutdown

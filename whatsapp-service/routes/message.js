@@ -1,5 +1,5 @@
 const express = require('express');
-const { getSocket } = require('../whatsapp');
+const { getSocket, checkReady } = require('../whatsapp');
 const axios = require('axios');
 const config = require('../config');
 
@@ -30,6 +30,14 @@ router.post('/send-message', async (req, res) => {
             });
         }
 
+        // ANTI-BAN: Check if warm-up period completed
+        if (!checkReady()) {
+            return res.status(503).json({
+                success: false,
+                error: 'WhatsApp masih warming up. Tunggu 2 menit setelah connect.',
+            });
+        }
+
         // Format phone number (remove - and spaces, add @s.whatsapp.net)
         let phoneNumber = to.replace(/[-\s]/g, '');
         if (!phoneNumber.startsWith('62')) {
@@ -37,7 +45,21 @@ router.post('/send-message', async (req, res) => {
         }
         const jid = phoneNumber + '@s.whatsapp.net';
 
-        // Send message
+        console.log(`📤 Preparing to send message to ${phoneNumber}...`);
+
+        // ANTI-BAN: Simulate human typing behavior
+        // 1. Send "typing..." indicator
+        await sock.sendPresenceUpdate('composing', jid);
+        console.log('⌨️  Typing...');
+        
+        // 2. Wait random delay (simulate typing time based on message length)
+        const typingDelay = Math.min(3000 + (message.length * 50), 8000); // 3-8 detik
+        await new Promise(resolve => setTimeout(resolve, typingDelay));
+        
+        // 3. Send "online" before sending message
+        await sock.sendPresenceUpdate('available', jid);
+        
+        // 4. Send message
         await sock.sendMessage(jid, { text: message });
 
         // Callback to Laravel to update status

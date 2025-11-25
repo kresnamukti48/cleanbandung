@@ -7,12 +7,16 @@
     "start": "node server.js",
     "dev": "nodemon server.js"
   },
-  "keywords": ["whatsapp", "baileys", "microservice"],
+  "keywords": [
+    "whatsapp",
+    "baileys",
+    "microservice"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.8",
     "axios": "^1.7.4",
+    "baileys": "^7.0.0-rc.9",
     "express": "^4.21.1",
     "pino": "^9.5.0",
     "qrcode-terminal": "^0.12.0"
