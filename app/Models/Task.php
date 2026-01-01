@@ -59,7 +59,8 @@ class Task extends Model
      */
     public function canBeAssigned(): bool
     {
-        return $this->status === 'unassigned';
+        // Allow assignment for new tasks OR re-assignment for rejected tasks
+        return in_array($this->status, ['unassigned', 'rejected']);
     }
 
     /**

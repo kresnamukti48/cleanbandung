@@ -14,21 +14,24 @@ function setupMessageListener() {
         if (type !== 'notify') return;
 
         for (const msg of messages) {
-            // Ignore messages from self
-            if (msg.key.fromMe) continue;
-
+            // Allow self-messages for testing, but prevent infinite loops
+            // if (msg.key.fromMe) continue; 
+            
             const from = msg.key.remoteJid.replace('@s.whatsapp.net', '');
             const messageText = msg.message?.conversation || 
                               msg.message?.extendedTextMessage?.text || 
                               '';
 
+            // Ignore bot's own confirmation messages to prevent loops
+            if (messageText.startsWith('✅') || messageText.startsWith('❌')) continue;
+
             if (!messageText.trim()) continue;
 
             console.log(`📥 Message from ${from}: ${messageText}`);
 
-            // Check if message contains TERIMA or TOLAK
-const upperText = messageText.toUpperCase().trim();
-            if (upperText.includes('TERIMA') || upperText.includes('TOLAK')) {
+            // Check if message contains TERIMA, TOLAK, or SELESAI
+            const upperText = messageText.toUpperCase().trim();
+            if (upperText.includes('TERIMA') || upperText.includes('TOLAK') || upperText.includes('SELESAI')) {
                 try {
                     // Send to Laravel webhook
                     const response = await axios.post(`${config.LARAVEL_URL}/api/webhook/reply`, {
@@ -40,9 +43,16 @@ const upperText = messageText.toUpperCase().trim();
 
                     // Send confirmation back to agent
                     if (response.data.success) {
-                        const confirmMessage = upperText.includes('TERIMA') 
-                            ? '✅ Tugas telah diterima. Terima kasih!'
-                            : '❌ Tugas telah ditolak.';
+                        let confirmMessage = '';
+                        
+                        if (upperText.includes('TERIMA')) {
+                            confirmMessage = '✅ Tugas telah diterima. Terima kasih!\n\n';
+                            confirmMessage += '📋 Setelah pekerjaan selesai, balas *SELESAI* untuk mengubah status tugas.';
+                        } else if (upperText.includes('TOLAK')) {
+                            confirmMessage = '❌ Tugas telah ditolak.';
+                        } else if (upperText.includes('SELESAI')) {
+                            confirmMessage = '🎉 Tugas telah diselesaikan. Kerja bagus!';
+                        }
                         
                         await sock.sendMessage(msg.key.remoteJid, { text: confirmMessage });
                     }

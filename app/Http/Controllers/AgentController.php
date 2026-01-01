@@ -56,6 +56,15 @@ class AgentController extends Controller
             'is_active' => 'boolean',
         ]);
 
+        // Normalize phone number to start with 62
+        if (isset($validated['whatsapp_number'])) {
+            $phone = preg_replace('/[^0-9]/', '', $validated['whatsapp_number']);
+            if (str_starts_with($phone, '0')) {
+                $phone = '62' . substr($phone, 1);
+            }
+            $validated['whatsapp_number'] = $phone;
+        }
+
         Agent::create($validated);
 
         return redirect()->route('agents.index')->with('success', 'Agent created successfully!');
@@ -81,6 +90,15 @@ class AgentController extends Controller
             'whatsapp_number' => 'required|string|unique:agents,whatsapp_number,' . $agent->id,
             'is_active' => 'boolean',
         ]);
+
+        // Normalize phone number to start with 62
+        if (isset($validated['whatsapp_number'])) {
+            $phone = preg_replace('/[^0-9]/', '', $validated['whatsapp_number']);
+            if (str_starts_with($phone, '0')) {
+                $phone = '62' . substr($phone, 1);
+            }
+            $validated['whatsapp_number'] = $phone;
+        }
 
         $agent->update($validated);
 

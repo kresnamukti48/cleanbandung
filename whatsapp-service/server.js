@@ -1,6 +1,5 @@
 const express = require('express');
 const { connectToWhatsApp } = require('./whatsapp');
-const { setupMessageListener } = require('./listeners/incoming');
 const messageRoutes = require('./routes/message');
 const mockRoutes = require('./routes/mock');
 const config = require('./config');
@@ -11,11 +10,17 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// CORS
+// CORS - Handle preflight requests
 app.use((req, res, next) => {
     res.header('Access-Control-Allow-Origin', '*');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
+    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.header('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    
+    // Handle preflight OPTIONS request
+    if (req.method === 'OPTIONS') {
+        return res.sendStatus(200);
+    }
+    
     next();
 });
 
@@ -25,6 +30,15 @@ app.get('/', (req, res) => {
         service: 'CleanBandung WhatsApp Service',
         status: 'running',
         version: '1.0.0',
+    });
+});
+
+app.get('/status', (req, res) => {
+    const { getStatus, getQrCode } = require('./whatsapp');
+    res.json({
+        status: getStatus(),
+        qr: getQrCode(),
+        timestamp: new Date().toISOString()
     });
 });
 
@@ -49,11 +63,7 @@ app.listen(PORT, async () => {
         // Connect to WhatsApp (Real)
         console.log('🔌 Connecting to WhatsApp...');
         await connectToWhatsApp();
-        
-        // Setup message listener after a short delay
-        setTimeout(() => {
-            setupMessageListener();
-        }, 2000);
+        // Message listener is now setup inside whatsapp.js when connection opens
     } else {
         console.log('⚠️  WhatsApp connection DISABLED (Mock Mode)');
         console.log('💡 Menggunakan mock endpoints untuk testing');

@@ -177,7 +177,25 @@ WHATSAPP_SERVICE_URL=http://localhost:3000
 
 ## 🗄️ Database Schema
 
-### agents
+### DBML Schema (NEW! 🎉)
+
+Database schema didefinisikan dalam DBML (Database Markup Language) untuk visualisasi dan dokumentasi yang lebih baik.
+
+**Files**:
+- [`database/schema.dbml`](./database/schema.dbml) - Complete DBML schema definition
+- [`database/SCHEMA-README.md`](./database/SCHEMA-README.md) - Comprehensive documentation
+- [`database/QUICK-START.md`](./database/QUICK-START.md) - Quick guide untuk generate ERD
+
+**Generate ERD**:
+1. Copy isi `database/schema.dbml`
+2. Buka https://dbdiagram.io/d
+3. Paste di editor
+4. Export as PNG/PDF/SQL
+
+**Database Tables**:
+
+### Core Tables
+
 - `id`, `name`, `whatsapp_number`, `is_active`
 
 ### tasks
@@ -246,6 +264,8 @@ Agents:
 - [Implementation Plan](./implementation_plan.md)
 - [Walkthrough](./walkthrough.md)
 - [WhatsApp Service README](./whatsapp-service/README.md)
+- **[Database Schema (DBML)](./database/SCHEMA-README.md)** ⭐ NEW!
+- [Quick Start: Generate ERD](./database/QUICK-START.md)
 
 ## 🤝 Contributing
 

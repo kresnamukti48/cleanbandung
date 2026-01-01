@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link } from '@inertiajs/react';
+import { Link, router } from '@inertiajs/react';
 import Layout from '../Layouts/Layout';
 
 export default function TaskDetail({ task }) {
@@ -175,12 +175,32 @@ export default function TaskDetail({ task }) {
                                 </div>
                                 <div className="p-4 space-y-3">
                                     {task.wa_logs.map((log) => (
-                                        <div key={log.id} className="text-sm border-l-2 border-green-500 pl-3 py-1">
-                                            <div className="flex justify-between text-xs text-gray-500 mb-1">
+                                        <div key={log.id} className={`text-sm border-l-2 pl-3 py-1 ${
+                                            log.status === 'sent' ? 'border-green-500' : 
+                                            log.status === 'failed' ? 'border-red-500' : 'border-yellow-500'
+                                        }`}>
+                                            <div className="flex justify-between items-center text-xs text-gray-500 mb-1">
                                                 <span>{new Date(log.created_at).toLocaleTimeString()}</span>
-                                                <span className={`uppercase font-bold ${log.status === 'sent' ? 'text-green-600' : 'text-gray-500'}`}>
-                                                    {log.status}
-                                                </span>
+                                                <div className="flex items-center gap-2">
+                                                    <span className={`uppercase font-bold ${
+                                                        log.status === 'sent' ? 'text-green-600' : 
+                                                        log.status === 'failed' ? 'text-red-600' : 'text-yellow-600'
+                                                    }`}>
+                                                        {log.status}
+                                                    </span>
+                                                    {log.status === 'failed' && (
+                                                        <button
+                                                            onClick={() => {
+                                                                if (confirm('Kirim ulang pesan ini?')) {
+                                                                    router.post(`/wa-logs/${log.id}/resend`);
+                                                                }
+                                                            }}
+                                                            className="px-2 py-0.5 bg-blue-100 text-blue-600 rounded text-xs font-medium hover:bg-blue-200 transition-colors"
+                                                        >
+                                                            Kirim Ulang
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </div>
                                             <p className="text-gray-700 line-clamp-2">{log.message}</p>
                                         </div>

@@ -58,9 +58,17 @@ class WebhookController extends Controller
         if ($taskId) {
             $task = Task::find($taskId);
         } else {
+            // Try to find latest task for this agent (assigned or accepted)
+            // Handle both 62... and 08... formats in database
             $task = Task::whereHas('agent', function ($query) use ($from) {
                 $query->where('whatsapp_number', $from);
-            })->where('status', 'assigned')->latest()->first();
+                
+                // Also check 08... format if incoming is 62...
+                if (str_starts_with($from, '62')) {
+                    $localFormat = '0' . substr($from, 2);
+                    $query->orWhere('whatsapp_number', $localFormat);
+                }
+            })->whereIn('status', ['assigned', 'accepted'])->latest()->first();
         }
 
         if (!$task) {
@@ -86,6 +94,24 @@ class WebhookController extends Controller
             $newStatus = 'accepted';
         } elseif (str_contains($message, 'TOLAK')) {
             $newStatus = 'rejected';
+        } elseif (str_contains($message, 'SELESAI')) {
+            // If task is already done, respond with success (idempotent)
+            if ($task->status === 'done') {
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Task sudah ditandai selesai sebelumnya',
+                    'task_id' => $task->id,
+                    'status' => 'done',
+                ]);
+            }
+            // Only allow SELESAI if task is in 'accepted' status
+            if ($task->status !== 'accepted') {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Task harus dalam status diterima sebelum bisa ditandai selesai',
+                ], 400);
+            }
+            $newStatus = 'done';
         }
 
         if ($newStatus) {
@@ -107,7 +133,7 @@ class WebhookController extends Controller
 
         return response()->json([
             'success' => false,
-            'message' => 'Reply not recognized. Please reply TERIMA or TOLAK',
+            'message' => 'Reply not recognized. Please reply TERIMA, TOLAK, or SELESAI',
         ], 400);
     }
 }

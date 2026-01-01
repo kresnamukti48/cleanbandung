@@ -8,6 +8,8 @@ let qrGenerated = false;
 let retryCount = 0;
 const MAX_RETRIES = 5;
 let isReady = false; // Flag untuk track apakah siap kirim pesan
+let currentQR = null;
+let connectionStatus = 'disconnected'; // 'disconnected', 'scan_qr', 'connected', 'warming_up', 'ready', 'banned'
 
 async function connectToWhatsApp() {
     // NOTE: useMultiFileAuthState is OK for development/testing
@@ -43,7 +45,11 @@ async function connectToWhatsApp() {
             console.log('⏰ QR akan expire dalam 60 detik');
             console.log('📲 Buka WhatsApp > Linked Devices > Link');
             console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+            console.log('📲 Buka WhatsApp > Linked Devices > Link');
+            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
             qrGenerated = true;
+            currentQR = qr;
+            connectionStatus = 'scan_qr';
         }
         
         // Handle connection states
@@ -64,6 +70,13 @@ async function connectToWhatsApp() {
             isReady = false;
             retryCount = 0;
             qrGenerated = false;
+            currentQR = null;
+            connectionStatus = 'warming_up'; // Status warming up dulu
+            
+            // Setup message listener now that we're connected
+            const { setupMessageListener } = require('./listeners/incoming');
+            setupMessageListener();
+            console.log('👂 Message listener activated!');
             
             // Simulate human-like behavior
             setTimeout(async () => {
@@ -77,11 +90,13 @@ async function connectToWhatsApp() {
                     
                     // 3. Ready to send messages
                     isReady = true;
+                    connectionStatus = 'ready'; // Sekarang sudah ready
                     console.log('\n✅ READY! Sekarang aman untuk kirim pesan.');
                     console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
                 } catch (err) {
                     console.log('⚠️  Warm-up error (non-critical):', err.message);
                     isReady = true; // Still set ready
+                    connectionStatus = 'ready';
                 }
             }, 120000); // 2 menit warm-up
         }
@@ -95,6 +110,7 @@ async function connectToWhatsApp() {
             
             // Handle different disconnect reasons
             if (statusCode === 401 || statusCode === 403) {
+                connectionStatus = 'banned';
                 console.log('🚫 ACCOUNT BANNED by WhatsApp!');
                 console.log('💡 This number is restricted/banned.');
                 console.log('   Actions:');
@@ -108,7 +124,10 @@ async function connectToWhatsApp() {
             else if (statusCode === DisconnectReason.loggedOut) {
                 console.log('🔐 Logged out from WhatsApp - Need to scan QR again\n');
                 retryCount = 0;
+                retryCount = 0;
                 qrGenerated = false;
+                currentQR = null;
+                connectionStatus = 'disconnected';
                 // Don't clear session, just reconnect
                 setTimeout(() => connectToWhatsApp(), 2000);
             } 
@@ -119,14 +138,18 @@ async function connectToWhatsApp() {
             }
             else if (statusCode === DisconnectReason.timedOut) {
                 console.log('⏱️  Connection timed out - retrying...\n');
+                console.log('⏱️  Connection timed out - retrying...\n');
                 qrGenerated = false;
+                connectionStatus = 'connecting';
                 setTimeout(() => connectToWhatsApp(), 3000);
             }
             // Connection Failure or other errors
             else if (retryCount < MAX_RETRIES) {
                 retryCount++;
                 console.log(`🔄 Connection error - Reconnecting... (${retryCount}/${MAX_RETRIES})\n`);
+                console.log(`🔄 Connection error - Reconnecting... (${retryCount}/${MAX_RETRIES})\n`);
                 qrGenerated = false;
+                connectionStatus = 'connecting';
                 setTimeout(() => connectToWhatsApp(), 5000);
             } 
             else {
@@ -165,4 +188,6 @@ module.exports = {
     connectToWhatsApp,
     getSocket,
     checkReady,
+    getQrCode: () => currentQR,
+    getStatus: () => connectionStatus,
 };

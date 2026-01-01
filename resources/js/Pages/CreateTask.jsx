@@ -27,6 +27,39 @@ Durasi : 3 jam
 Paket clean : Kosan
 Jasa pindahan : Tidak ada`;
 
+    // Helper function to calculate end time (used by both parsing and manual input)
+    const calculateEndTimeFromParsed = (startTime, duration) => {
+        if (!startTime || !duration) return '';
+        
+        const durationLower = duration.toLowerCase();
+        let hours = 0;
+        
+        if (durationLower.includes('jam')) {
+            const match = durationLower.match(/([\d.]+)/);
+            if (match) hours = parseFloat(match[1]);
+        } else if (durationLower.includes('menit')) {
+            const match = durationLower.match(/([\d.]+)/);
+            if (match) hours = parseFloat(match[1]) / 60;
+        } else {
+            const match = durationLower.match(/([\d.]+)/);
+            if (match) hours = parseFloat(match[1]);
+        }
+        
+        if (hours <= 0) return '';
+        
+        // Handle different time formats (HH:mm or HH.mm)
+        const timeParts = startTime.replace('.', ':').split(':');
+        if (timeParts.length < 2) return '';
+        
+        const [startHour, startMinute] = timeParts.map(Number);
+        const totalMinutes = startHour * 60 + startMinute + hours * 60;
+        
+        const endHour = Math.floor(totalMinutes / 60) % 24;
+        const endMinute = Math.round(totalMinutes % 60);
+        
+        return `${String(endHour).padStart(2, '0')}:${String(endMinute).padStart(2, '0')}`;
+    };
+
     const handleParse = async () => {
         if (!rawText.trim()) {
             setParseError('Silakan masukkan teks chat WhatsApp');
@@ -43,12 +76,19 @@ Jasa pindahan : Tidak ada`;
 
             if (response.data.success) {
                 const extracted = response.data.data;
+                
+                // Calculate end_time if not provided but start_time and duration exist
+                let endTime = extracted.end_time || '';
+                if (!endTime && extracted.start_time && extracted.duration) {
+                    endTime = calculateEndTimeFromParsed(extracted.start_time, extracted.duration);
+                }
+                
                 setData({
                     customer_name: extracted.customer_name || '',
                     address: extracted.address || '',
                     booking_date: extracted.booking_date || '',
                     start_time: extracted.start_time || '',
-                    end_time: extracted.end_time || '',
+                    end_time: endTime,
                     duration: extracted.duration || '',
                     package_type: extracted.package_type || '',
                     moving_service_note: extracted.moving_service_note || '',
@@ -66,6 +106,19 @@ Jasa pindahan : Tidak ada`;
         } finally {
             setParsing(false);
         }
+    };
+
+    // Update end time when start time or duration changes
+    const handleStartTimeChange = (value) => {
+        setData('start_time', value);
+        const calculatedEnd = calculateEndTimeFromParsed(value, data.duration);
+        if (calculatedEnd) setData('end_time', calculatedEnd);
+    };
+
+    const handleDurationChange = (value) => {
+        setData('duration', value);
+        const calculatedEnd = calculateEndTimeFromParsed(data.start_time, value);
+        if (calculatedEnd) setData('end_time', calculatedEnd);
     };
 
     const handleSubmit = (e) => {
@@ -220,7 +273,7 @@ Jasa pindahan : Tidak ada`;
                                 <input
                                     type="time"
                                     value={data.start_time}
-                                    onChange={(e) => setData('start_time', e.target.value)}
+                                    onChange={(e) => handleStartTimeChange(e.target.value)}
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     required
                                 />
@@ -253,7 +306,7 @@ Jasa pindahan : Tidak ada`;
                                 <input
                                     type="text"
                                     value={data.duration}
-                                    onChange={(e) => setData('duration', e.target.value)}
+                                    onChange={(e) => handleDurationChange(e.target.value)}
                                     placeholder="Contoh: 3 jam"
                                     className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                                     required

@@ -164,17 +164,36 @@ export default function TaskList({ tasks, currentStatus }) {
 
                                     {/* Actions */}
                                     <div className="flex gap-2">
-                                        {task.status === 'unassigned' && (
+                                        {(task.status === 'unassigned' || task.status === 'rejected') && (
                                             <button
                                                 onClick={() => setSelectedTask(task)}
-                                                className="flex-1 px-3 py-2 bg-blue-50 text-blue-600 text-sm font-medium rounded-lg hover:bg-blue-100 transition-colors"
+                                                className={`flex-1 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                                                    task.status === 'rejected' 
+                                                        ? 'bg-orange-50 text-orange-600 hover:bg-orange-100'
+                                                        : 'bg-blue-50 text-blue-600 hover:bg-blue-100'
+                                                }`}
                                             >
-                                                Assign Agen
+                                                {task.status === 'rejected' ? 'Assign Ulang' : 'Assign Agen'}
+                                            </button>
+                                        )}
+                                        {task.status === 'accepted' && (
+                                            <button
+                                                onClick={() => {
+                                                    if (confirm('Tandai tugas ini sebagai selesai?')) {
+                                                        router.patch(`/tasks/${task.id}/status`, { status: 'done' }, {
+                                                            preserveScroll: true,
+                                                            onSuccess: () => router.reload()
+                                                        });
+                                                    }
+                                                }}
+                                                className="flex-1 px-3 py-2 bg-green-50 text-green-600 text-sm font-medium rounded-lg hover:bg-green-100 transition-colors"
+                                            >
+                                                ✓ Selesai
                                             </button>
                                         )}
                                         <a
                                             href={`/tasks/${task.id}`}
-                                            className={`${task.status === 'unassigned' ? 'flex-none w-10' : 'flex-1'} flex items-center justify-center px-3 py-2 border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50 hover:text-gray-700 transition-colors`}
+                                            className={`${['unassigned', 'rejected', 'accepted'].includes(task.status) ? 'flex-none w-10' : 'flex-1'} flex items-center justify-center px-3 py-2 border border-gray-200 text-gray-500 rounded-lg hover:bg-gray-50 hover:text-gray-700 transition-colors`}
                                             title="Detail"
                                         >
                                             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">

@@ -1,0 +1,235 @@
+// CleanBandung Database Schema
+// DBML (Database Markup Language) Definition
+// Docs: https://dbml.dbdiagram.io/docs
+// Visualize at: https://dbdiagram.io/
+
+Project CleanBandung {
+  database_type: 'MySQL'
+  Note: 'Sistem Informasi Manajemen Tugas CleanBandung dengan AI-powered parsing dan integrasi WhatsApp'
+}
+
+// ===================================
+// CORE DOMAIN TABLES
+// ===================================
+
+Table agents {
+  id bigint [primary key, increment, note: 'Agent ID']
+  name varchar [not null, note: 'Nama agent']
+  whatsapp_number varchar [unique, not null, note: 'Nomor WhatsApp agent (format: 628xxx)']
+  is_active boolean [default: true, note: 'Status aktif/nonaktif agent']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Note: 'Tabel master untuk agent/pekerja CleanBandung'
+}
+
+Table tasks {
+  id bigint [primary key, increment, note: 'Task ID']
+  order_code varchar [unique, not null, note: 'Kode pesanan unik']
+  customer_name varchar [not null, note: 'Nama pelanggan']
+  address text [not null, note: 'Alamat detail pelanggan']
+  booking_date date [not null, note: 'Tanggal booking']
+  start_time time [not null, note: 'Jam mulai']
+  end_time time [null, note: 'Jam selesai (optional)']
+  duration varchar [not null, note: 'Durasi pekerjaan (e.g: 2 jam, 1 hari)']
+  package_type varchar [not null, note: 'Jenis paket layanan (e.g: Basic, Premium)']
+  moving_service_note text [null, note: 'Catatan khusus untuk layanan pindahan']
+  agent_id bigint [null, ref: > agents.id, note: 'Agent yang ditugaskan']
+  status varchar [
+    not null, 
+    default: 'unassigned',
+    note: 'Status: unassigned, assigned, accepted, rejected, done, cancelled'
+  ]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Indexes {
+    agent_id [name: 'idx_agent']
+    status [name: 'idx_status']
+    booking_date [name: 'idx_booking_date']
+  }
+
+  Note: 'Tabel pesanan/tugas dari pelanggan yang di-parse dari WhatsApp chat'
+}
+
+Table wa_logs {
+  id bigint [primary key, increment, note: 'WhatsApp log ID']
+  task_id bigint [not null, ref: > tasks.id, note: 'Relasi ke task']
+  recipient varchar [not null, note: 'Nomor penerima WhatsApp']
+  message text [not null, note: 'Isi pesan WhatsApp']
+  status varchar [default: 'pending', note: 'Status pengiriman: pending, sent, delivered, failed']
+  response_text text [null, note: 'Response dari agent (TERIMA/TOLAK)']
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Indexes {
+    task_id [name: 'idx_task']
+    status [name: 'idx_status']
+  }
+
+  Note: 'Log histori pengiriman WhatsApp ke agent dan response mereka'
+}
+
+// ===================================
+// AUTHENTICATION & USERS
+// ===================================
+
+Table users {
+  id bigint [primary key, increment, note: 'User ID']
+  name varchar [not null, note: 'Nama user/admin']
+  email varchar [unique, not null, note: 'Email user']
+  email_verified_at timestamp [null, note: 'Waktu verifikasi email']
+  password varchar [not null, note: 'Password hash']
+  remember_token varchar(100) [null]
+  created_at timestamp [default: `now()`]
+  updated_at timestamp
+
+  Note: 'Tabel pengguna sistem (admin/staff)'
+}
+
+Table password_reset_tokens {
+  email varchar [primary key, note: 'Email untuk reset password']
+  token varchar [not null, note: 'Token reset password']
+  created_at timestamp [null]
+
+  Note: 'Token untuk reset password'
+}
+
+Table sessions {
+  id varchar [primary key, note: 'Session ID']
+  user_id bigint [null, ref: > users.id, note: 'User yang sedang login']
+  ip_address varchar(45) [null, note: 'IP address']
+  user_agent text [null, note: 'Browser user agent']
+  payload longtext [not null, note: 'Session data']
+  last_activity integer [not null, note: 'Unix timestamp aktivitas terakhir']
+
+  Indexes {
+    user_id [name: 'idx_user']
+    last_activity [name: 'idx_last_activity']
+  }
+
+  Note: 'Session management untuk login users'
+}
+
+// ===================================
+// LARAVEL SYSTEM TABLES
+// ===================================
+
+Table cache {
+  key varchar [primary key, note: 'Cache key']
+  value mediumtext [not null, note: 'Cached value']
+  expiration integer [not null, note: 'Expiration timestamp']
+
+  Note: 'Laravel cache storage'
+}
+
+Table cache_locks {
+  key varchar [primary key, note: 'Lock key']
+  owner varchar [not null, note: 'Lock owner']
+  expiration integer [not null, note: 'Lock expiration']
+
+  Note: 'Laravel cache locks'
+}
+
+Table jobs {
+  id bigint [primary key, increment, note: 'Job ID']
+  queue varchar [not null, note: 'Queue name']
+  payload longtext [not null, note: 'Job payload']
+  attempts tinyint [not null, note: 'Number of attempts']
+  reserved_at integer [null, note: 'Reserved timestamp']
+  available_at integer [not null, note: 'Available timestamp']
+  created_at integer [not null, note: 'Created timestamp']
+
+  Indexes {
+    queue [name: 'idx_queue']
+  }
+
+  Note: 'Laravel queue jobs'
+}
+
+Table job_batches {
+  id varchar [primary key, note: 'Batch ID']
+  name varchar [not null, note: 'Batch name']
+  total_jobs integer [not null, note: 'Total jobs in batch']
+  pending_jobs integer [not null, note: 'Pending jobs count']
+  failed_jobs integer [not null, note: 'Failed jobs count']
+  failed_job_ids longtext [not null, note: 'Failed job IDs']
+  options mediumtext [null, note: 'Batch options']
+  cancelled_at integer [null, note: 'Cancelled timestamp']
+  created_at integer [not null, note: 'Created timestamp']
+  finished_at integer [null, note: 'Finished timestamp']
+
+  Note: 'Laravel job batches'
+}
+
+Table failed_jobs {
+  id bigint [primary key, increment, note: 'Failed job ID']
+  uuid varchar [unique, not null, note: 'Unique UUID']
+  connection text [not null, note: 'Queue connection']
+  queue text [not null, note: 'Queue name']
+  payload longtext [not null, note: 'Job payload']
+  exception longtext [not null, note: 'Exception message']
+  failed_at timestamp [default: `now()`, note: 'Failed timestamp']
+
+  Note: 'Laravel failed queue jobs'
+}
+
+// ===================================
+// RELATIONSHIPS
+// ===================================
+
+// Tasks belong to Agent (many-to-one)
+// Ref: tasks.agent_id > agents.id [delete: set null]
+
+// WA Logs belong to Task (many-to-one)
+// Ref: wa_logs.task_id > tasks.id [delete: cascade]
+
+// Sessions belong to User (many-to-one)
+// Ref: sessions.user_id > users.id
+
+// ===================================
+// ENUMS & STATUS VALUES
+// ===================================
+
+// Task Status Flow:
+// unassigned → assigned → accepted → done
+//                      ↓
+//                   rejected
+//                      ↓
+//                  cancelled
+
+// WA Log Status:
+// pending → sent → delivered
+//        ↓
+//      failed
+
+// ===================================
+// BUSINESS LOGIC NOTES
+// ===================================
+
+// 1. AI Parsing Flow:
+//    - Admin paste WhatsApp chat ke textarea
+//    - OpenAI GPT-4o-mini parse chat
+//    - Extract: customer_name, address, booking_date, start_time, package_type, dll
+//    - Auto-fill form
+//    - Save as task (status: unassigned)
+
+// 2. Assignment Flow:
+//    - Admin pilih task unassigned
+//    - Assign ke agent
+//    - Status berubah ke 'assigned'
+//    - WhatsApp notification sent ke agent
+//    - wa_logs entry created (status: pending)
+
+// 3. Agent Response Flow:
+//    - Agent balas "TERIMA" → task status: accepted
+//    - Agent balas "TOLAK" → task status: rejected
+//    - wa_logs.response_text updated
+//    - Webhook dari WhatsApp service update status
+
+// 4. Constraints:
+//    - order_code harus unique
+//    - whatsapp_number harus unique per agent
+//    - agent_id nullable (task bisa belum assigned)
+//    - task deletion: set agent_id to null (preserve history)
+//    - task deletion: cascade delete wa_logs (cleanup logs)

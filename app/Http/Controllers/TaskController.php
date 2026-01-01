@@ -131,18 +131,21 @@ class TaskController extends Controller
 
             if ($response->successful()) {
                 $waLog->update(['status' => 'sent']);
+                return back()->with('success', 'Task assigned to ' . $agent->name . ' dan notifikasi WhatsApp berhasil dikirim!');
             } else {
                 $waLog->update(['status' => 'failed']);
+                $errorData = $response->json();
+                $errorMessage = $errorData['error'] ?? 'Gagal mengirim pesan WhatsApp.';
                 Log::error('WhatsApp service error: ' . $response->body());
+                
+                return back()->with('warning', 'Task assigned ke ' . $agent->name . ', tapi WhatsApp gagal: ' . $errorMessage);
             }
         } catch (\Exception $e) {
             $waLog->update(['status' => 'failed']);
             Log::error('WhatsApp service connection error: ' . $e->getMessage());
             
-            return back()->with('warning', 'Task assigned but WhatsApp notification failed to send.');
+            return back()->with('warning', 'Task assigned tapi WhatsApp service tidak dapat dihubungi. Silakan kirim ulang nanti.');
         }
-
-        return back()->with('success', 'Task assigned to ' . $agent->name . ' successfully!');
     }
 
     /**
@@ -157,5 +160,45 @@ class TaskController extends Controller
         $task->update(['status' => $request->status]);
 
         return back()->with('success', 'Task status updated successfully!');
+    }
+
+    /**
+     * Resend a failed WhatsApp message
+     */
+    public function resendMessage(WaLog $waLog)
+    {
+        $task = $waLog->task;
+        
+        if (!$task || !$task->agent) {
+            return back()->with('error', 'Task atau agent tidak ditemukan.');
+        }
+
+        // Update status to pending
+        $waLog->update(['status' => 'pending']);
+
+        // Try to send again
+        try {
+            $waServiceUrl = config('services.whatsapp.url', 'http://localhost:3000');
+            
+            $response = Http::timeout(10)->post("{$waServiceUrl}/send-message", [
+                'to' => $waLog->recipient,
+                'message' => $waLog->message,
+                'task_id' => $task->id,
+                'wa_log_id' => $waLog->id,
+            ]);
+
+            if ($response->successful()) {
+                $waLog->update(['status' => 'sent']);
+                return back()->with('success', 'Pesan berhasil dikirim ulang!');
+            } else {
+                $waLog->update(['status' => 'failed']);
+                Log::error('WhatsApp resend error: ' . $response->body());
+                return back()->with('error', 'Gagal mengirim ulang pesan.');
+            }
+        } catch (\Exception $e) {
+            $waLog->update(['status' => 'failed']);
+            Log::error('WhatsApp resend connection error: ' . $e->getMessage());
+            return back()->with('error', 'WhatsApp service tidak dapat dihubungi.');
+        }
     }
 }
